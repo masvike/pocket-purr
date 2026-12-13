@@ -44,8 +44,7 @@ header{display:flex;align-items:center;gap:10px}
  display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px -6px #7a50a055,inset 0 0 0 1px var(--line);transition:transform .25s var(--spring);position:relative;flex:none}
 .hbtn svg{width:22px;height:22px}
 .hbtn:active{transform:scale(.88)}
-.hbtn .sure{position:absolute;top:50px;right:0;white-space:nowrap;font-size:12px;background:#ff5c7a;color:#fff;padding:5px 9px;border-radius:10px;opacity:0;transform:translateY(-4px);transition:.2s;pointer-events:none;z-index:5}
-.hbtn[data-sure] .sure{opacity:1;transform:none}
+.cfm{display:flex;gap:10px;margin-top:14px}.cfm .big{flex:1;padding:0 12px}.big.warn{background:linear-gradient(135deg,#ff8a8a,#f2566f)}
 .hbtn[data-sure]{background:#ff5c7a;color:#fff}
 /* meters */
 .meters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -218,7 +217,7 @@ body.night .awrap{box-shadow:0 26px 50px -18px rgba(0,0,0,.6),0 0 0 5px rgba(255
   <div class="avatar" id="avaBox" aria-hidden="true"><canvas id="ava" width="115" height="115"></canvas></div>
   <div class="who"><h1 id="name">Kitty</h1><p><span class="chip" id="stage">EGG</span><span id="age">hatching soon</span></p></div>
   <button class="hbtn" id="snd" aria-pressed="true" aria-label="Sound"></button>
-  <button class="hbtn" id="newEgg" aria-label="New egg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3c4 0 7 7 7 11a7 7 0 0 1-14 0c0-4 3-11 7-11z"/><path d="M12 11v6M9 14h6"/></svg><span class="sure">Sure? Tap again</span></button>
+  <button class="hbtn" id="newEgg" aria-label="New egg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3c4 0 7 7 7 11a7 7 0 0 1-14 0c0-4 3-11 7-11z"/><path d="M12 11v6M9 14h6"/></svg></button>
  </header>
  <div class="meters" id="meters"></div>
  <div class="mid" id="mid">
@@ -259,6 +258,12 @@ body.night .awrap{box-shadow:0 26px 50px -18px rgba(0,0,0,.6),0 0 0 5px rgba(255
   <button type="button" class="dice" id="nmDice" aria-label="Random name"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="currentColor"/><g fill="#fff"><circle cx="8" cy="8" r="1.7"/><circle cx="16" cy="8" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="8" cy="16" r="1.7"/><circle cx="16" cy="16" r="1.7"/></g></svg></button>
   <button type="submit" class="big done" id="nmOk">OK</button>
  </form>
+</section>
+<section class="sheet" id="cfmSheet" aria-label="Start a new egg?" role="dialog">
+ <div class="grab"></div>
+ <h2>Start a new egg?</h2>
+ <p class="sub" id="cfmTxt"></p>
+ <div class="cfm"><button class="big ghost" id="cfmNo"></button><button class="big warn" id="cfmYes">New egg</button></div>
 </section>
 <section class="sheet" id="playSheet" aria-label="Mini-games" role="dialog">
  <div class="grab"></div>
@@ -441,14 +446,14 @@ cv.addEventListener('click',e=>{
 $('pickFish').onclick=()=>{if(mode!=='feed')return;sub=0;press('B')};
 $('pickTreat').onclick=()=>{if(mode!=='feed')return;sub=1;press('B')};
 $('closeOv').onclick=()=>{if(mode==='feed')press('C')};
-const closeSheet=()=>{if(mode==='stats')press('C');else if(mode==='play'){mode='main';SND.click()}};$('scrim').onclick=closeSheet;$('sDone').onclick=closeSheet;$('pDone').onclick=closeSheet;
+const closeSheet=()=>{if(mode==='stats')press('C');else if(mode==='play'||mode==='confirm'){mode='main';SND.click()}};$('scrim').onclick=closeSheet;$('sDone').onclick=closeSheet;$('pDone').onclick=closeSheet;
 const eggBtn=$('newEgg');
 function newEgg(){
-  if(!pet.gone&&pet.stage!=='egg'&&!eggBtn.dataset.sure){eggBtn.dataset.sure='1';setTimeout(()=>{delete eggBtn.dataset.sure},3000);return}
+  if(!pet.gone&&pet.stage!=='egg'&&mode!=='confirm'){if(mode==='arcade')return;const n=pet.name||'Your kitten';$('cfmTxt').textContent=n+' will go to live with Grandma, and you start again with a new egg. This can\'t be undone.';$('cfmNo').textContent='Keep '+n;mode='confirm';SND.click();return}
   if(mode==='arcade')closeGame(true);
-  pet=newPet();save();mode='eggpick';SND.click();delete eggBtn.dataset.sure;
+  pet=newPet();save();mode='eggpick';SND.click();
 }
-eggBtn.onclick=newEgg;$('goneEgg').onclick=newEgg;
+eggBtn.onclick=newEgg;$('cfmYes').onclick=newEgg;$('cfmNo').onclick=()=>{mode='main';SND.click()};$('goneEgg').onclick=newEgg;
 // --- egg choice ---
 function pickEgg(type){
   if(!EGGS[type]||pet.stage!=='egg')return;
@@ -1061,8 +1066,8 @@ function syncUI(now){
     el.classList.toggle('dim',egg||pet.gone||(pet.asleep&&k!=='light'&&k!=='stats'))});
   setIf('light',pet.light,v=>iconBtns[1].classList.toggle('lightOff',!v));
   setIf('mode',pet.gone?'gone':mode,m=>{$('feedUI').classList.toggle('on',m==='feed');$('goneUI').classList.toggle('on',m==='gone');$('closeOv').classList.toggle('on',m==='feed');
-    $('sheet').classList.toggle('on',m==='stats');$('eggSheet').classList.toggle('on',m==='eggpick');$('nameSheet').classList.toggle('on',m==='name');$('playSheet').classList.toggle('on',m==='play');
-    $('scrim').classList.toggle('on',['stats','eggpick','name','play'].includes(m));arc.classList.toggle('on',m==='arcade');if(m==='eggpick')drawEggCards()});
+    $('sheet').classList.toggle('on',m==='stats');$('eggSheet').classList.toggle('on',m==='eggpick');$('nameSheet').classList.toggle('on',m==='name');$('playSheet').classList.toggle('on',m==='play');$('cfmSheet').classList.toggle('on',m==='confirm');
+    $('scrim').classList.toggle('on',['stats','eggpick','name','play','confirm'].includes(m));arc.classList.toggle('on',m==='arcade');if(m==='eggpick')drawEggCards()});
   if(mode==='stats'){
     for(const [f] of METERS){const v=Math.round(pet[f]);setIf('r'+f,v,v=>{const r=$('r-'+f);r.querySelector('.fill').style.width=v+'%';r.querySelector('b').textContent=v+'%'})}
     setIf('tiles',[fmtAge(pet.age),pet.weight,pet.litter,pet.sick,pet.asleep,pet.coat].join(),()=>{
