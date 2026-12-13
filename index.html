@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="theme-color" content="#d4f0dd">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pocket Purr">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Pocket Purr</title>
+<meta name="claude:search" content="Pocket Purr, a virtual pet game in a colourful retro handheld: a kitten hatches from an egg and you feed it, wash it, play a guessing game, clean the litter box, turn off the light at bedtime, give medicine and cuddle it. It grows from baby to adult in real time and its needs keep changing while the game is closed. Full-screen colourful pixel-art screen in the style of old handheld pet games, with pixel icons to tap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Baloo+2:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--lcd:#d4f0dd;--lcd2:#c3e6cf;--ink:#3a2a4a;--hi:#ff6fa8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--lcd);color:var(--ink);font-family:"Press Start 2P",monospace;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:100dvh;padding:max(10px,env(safe-area-inset-top)) 8px max(10px,env(safe-area-inset-bottom));
+ background-image:linear-gradient(#0000000a 1px,transparent 1px),linear-gradient(90deg,#0000000a 1px,transparent 1px);background-size:6px 6px}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(100%,520px)}
+.icons button{appearance:none;border:0;background:transparent;min-height:56px;border-radius:0;cursor:pointer;display:grid;place-items:center;opacity:.5;position:relative}
+.icons button svg{width:44px;height:44px;image-rendering:pixelated}
+.icons button.sel{opacity:1}
+.icons button.sel::after{content:"";position:absolute;left:18%;right:18%;bottom:2px;height:4px;background:var(--hi)}
+.icons button.att{opacity:1;animation:att 1s steps(1) infinite}
+@keyframes att{50%{transform:translateY(-3px)}}
+.icons button:focus-visible{outline:3px dashed var(--ink);outline-offset:-3px}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:0}
+#lcd{display:block;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:manipulation;cursor:pointer}
+#msg{min-height:2.6em;margin-top:8px;text-align:center;font-size:clamp(9px,2.8vw,12px);line-height:1.6;padding:0 8px}
+.foot{display:flex;gap:10px;justify-content:center;margin-top:4px}
+.foot button{appearance:none;border:0;background:transparent;font:inherit;font-size:9px;color:var(--ink);opacity:.6;padding:10px 8px;min-height:40px;cursor:pointer}
+.foot button:focus-visible{outline:2px dashed var(--ink)}
+#att{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="icons" id="top"></div>
+<div class="mid"><canvas id="lcd" width="64" height="76" aria-label="Your kitten"></canvas><div id="msg"></div></div>
+<div class="icons" id="bot"></div>
+<div class="foot"><button id="snd" aria-pressed="true">SOUND: ON</button><button id="newEgg">NEW EGG</button></div>
+<div id="att"></div>
+<script>
+{
+// ===================== pixel art =====================
+// one character per pixel; colours come from PAL
+const PAL={o:'#3a2a4a',f:'#f29b4b',s:'#c46a28',l:'#ffe1c2',p:'#ff8fab',e:'#1d1a2b',w:'#ffffff',b:'#8a5a3c',B:'#5a3a24',
+  y:'#ffd36b',g:'#7dcf8a',G:'#3f9a55',c:'#7ad7ff',C:'#2a7fb8',r:'#ff5a6a',R:'#b8323f',k:'#9aa3b5',K:'#5e6474',m:'#c9a7ff',t:'#e8d9c2',T:'#b89f7a',n:'#ffb37a'};
+const S={};
+const def=(name,rows)=>{S[name]=rows};
+def('egg1',[
+'....oooo....',
+'...oyyyyo...',
+'..oyyppyyo..',
+'.oyyyyyyyyo.',
+'.oyppyyyypo.',
+'oyyyyyyyyyyo',
+'oyyyyppyyyyo',
+'oyppyyyyyyyo',
+'oyyyyyyyppyo',
+'.oyyyyyyyyo.',
+'..oyyyyyyo..',
+'...oooooo...']);
+def('egg2',[
+'....oooo....',
+'...oyyyyo...',
+'..oyyppyyo..',
+'.oyyyyyyyyo.',
+'.oypoyyyypo.',
+'oyyyoyyyyyyo',
+'oyyyyopyyyyo',
+'oyppyoyoyyyo',
+'oyyyyyyoppyo',
+'.oyyyyyyyyo.',
+'..oyyyyyyo..',
+'...oooooo...']);
+def('baby',[
+'..o......o..',
+'.ofo....ofo.',
+'.ofpoooopfo.',
+'.offffffffo.',
+'offeffffeffo',
+'offwffffwffo',
+'opfffllfffpo',
+'.offlppllfo.',
+'..offllffo..',
+'.offllllffo.',
+'.offllllffoo',
+'..oo.oo.oofo']);
+def('adult',[
+'..oo........oo..',
+'.ofpo......opfo.',
+'.offfoooooofffo.',
+'.offffssssffffo.',
+'offffffffffffffo',
+'offeeffffffeeffo',
+'offewffffffewffo',
+'opffffllllffffpo',
+'offfflllppllfffo',
+'.offfllllllfffo.',
+'..offffffffffo..',
+'.offffllllfffoo.',
+'.offfllllllffofo',
+'.offfllllllffofo',
+'.offfllllllfffo.',
+'..ollo....ollo..']);
+def('fish',['..ccc.c','.cccccc','cecccc.','.cccccc','..ccc.c']);
+def('treat',['.nnn.','nyyyn','nynyn','nyyyn','.nnn.']);
+def('poop',['..b..','.bBb.','bbBbb','BbbbB']);
+def('heart',['.r.r.','rrrrr','rrrrr','.rrr.','..r..']);
+def('note',['..oo','..oo','..o.','ooo.','oo..']);
+def('bubble',['.w.','wcw','.w.']);
+def('zz',['ooo','..o','.o.','ooo']);
+def('skull',['.www.','wewew','wwwww','.w.w.']);
+def('pill',['rrww','rrww']);
+def('box',['ttttttttttttt','tTTTTTTTTTTTt','tTTTTTTTTTTTt','ttttttttttttt']);
+def('ball',['.mm.','mwmm','mmmm','.mm.']);
+def('arrowL',['..o','.oo','ooo','.oo','..o']);
+def('arrowR',['o..','oo.','ooo','oo.','o..']);
+def('stink',['.k..k','k..k.','.k..k']);
+
+const cv=document.getElementById('lcd'),g=cv.getContext('2d');g.imageSmoothingEnabled=false;
+// largest whole-number pixel size that fits between the icon rows
+function fit(){const m=document.querySelector('.mid'),mw=m.clientWidth,mh=m.clientHeight-60;const k=Math.max(2,Math.floor(Math.min(mw/64,mh/76)));cv.style.width=64*k+'px';cv.style.height=76*k+'px'}
+addEventListener('resize',fit);
+function spr(name,x,y,{flip=false,over={}}={}){
+  const rows=S[name];if(!rows)return;
+  for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){
+    let ch=rows[j][flip?rows[j].length-1-i:i];
+    if(over[j]&&over[j][flip?rows[j].length-1-i:i]!==undefined)ch=over[j][flip?rows[j].length-1-i:i];
+    if(ch==='.'||ch===' ')continue;const col=PAL[ch];if(!col)continue;g.fillStyle=col;g.fillRect(x+i,y+j,1,1)}
+}
+// face overrides (row index -> replacement strings) for moods
+const FACE={
+ adult:{blink:{5:'offooffffffooffo',6:'offffffffffffffo'},happy:{5:'offoeffffffeoffo',6:'offeffffffffeffo'},
+        sad:{5:'offeeffffffeeffo',6:'offewffffffewffo',8:'offffllpplllfffo',9:'.offlllollllffo.'},eat:{8:'offfflllppllfffo',9:'.offflloollfffo.'},
+        sleep:{5:'offffffffffffffo',6:'offooffffffooffo'}},
+ baby:{blink:{4:'offoffffoffo',5:'offfffffffffo'.slice(0,12)},happy:{4:'offofffffoffo'.slice(0,12),5:'offeffffeffo'},
+       sad:{4:'offeffffeffo',5:'offwffffwffo'},eat:{7:'.offloollfo.'},sleep:{4:'offffffffffo',5:'offoffffoffo'}}};
+function catSprite(){return pet.stage==='baby'?'baby':'adult'}
+// icons for the device buttons (8x8 pixel drawings rendered as SVG)
+const ICONS={
+ feed:['...cc...','..cccc..','.cecccc.','cccccccc','.cccccc.','..cccc..','...cc...','........'],
+ light:['..yyyy..','.yyyyyy.','.yyyyyy.','.yyyyyy.','..yyyy..','..oooo..','..oooo..','...oo...'],
+ play:['..mmmm..','.mwwmmm.','mmwmmmmm','mmmmmmmm','mmmmmmmm','mmmmmmmm','.mmmmmm.','..mmmm..'],
+ meds:['....rr..','...rrrr.','..rrrrww','.rrrrww.','.rrrww..','wwwww...','.www....','........'],
+ wash:['.c....c.','ccc..ccc','.c.ww.c.','...ww...','..cccc..','.cwccwc.','.cccccc.','..cccc..'],
+ toilet:['...bb...','..bBBb..','.bbbbbb.','bbBbbBbb','tttttttt','tTTTTTTt','tTTTTTTt','tttttttt'],
+ pet:['.rr..rr.','rrrrrrrr','rrrrrrrr','rrrrrrrr','.rrrrrr.','..rrrr..','...rr...','........'],
+ stats:['oooooooo','o......o','o.g.y..o','o.g.y.ro','o.gmy.ro','o.gmyrro','o......o','oooooooo']};
+const svgIcon=rows=>{let r='';rows.forEach((row,j)=>[...row].forEach((ch,i)=>{if(PAL[ch])r+=`<rect x="${i}" y="${j}" width="1.02" height="1.02" fill="${PAL[ch]}"/>`}));return `<svg viewBox="0 0 8 8" shape-rendering="crispEdges">${r}</svg>`};
+const MENU=[['feed','Feed'],['light','Light'],['play','Play'],['meds','Medicine'],['wash','Wash'],['toilet','Clean litter'],['pet','Cuddle'],['stats','Status']];
+document.getElementById('top').innerHTML=MENU.slice(0,4).map(([k,n],i)=>`<button data-i="${i}" aria-label="${n}">${svgIcon(ICONS[k])}</button>`).join('');
+document.getElementById('bot').innerHTML=MENU.slice(4).map(([k,n],i)=>`<button data-i="${i+4}" aria-label="${n}">${svgIcon(ICONS[k])}</button>`).join('');
+const iconBtns=[...document.querySelectorAll('.icons button')];
+
+// ===================== sound =====================
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let actx=null,sndOn=store.get('pp-snd')!=='0';
+function beep(f,d=.08,at=0,type='square',vol=.06){if(!sndOn)return;try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t=actx.currentTime+at,o=actx.createOscillator(),gg=actx.createGain();o.type=type;o.frequency.value=f;gg.gain.setValueAtTime(vol,t);gg.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(gg);gg.connect(actx.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const tune=(notes,step=.1)=>notes.forEach((f,i)=>f&&beep(f,step*.9,i*step));
+const SND={click(){beep(1200,.03)},ok(){tune([880,1320],.07)},no(){tune([330,220],.1)},eat(){tune([660,0,660,0,880],.08)},happy(){tune([784,988,1175,1568],.08)},hatch(){tune([523,659,784,1047,0,1047,1319],.1)},sick(){tune([440,415,392],.15)},clean(){tune([1047,1175,1319,1568,1760],.05)}};
+const sndBtn=document.getElementById('snd');
+const showSnd=()=>{sndBtn.textContent='SOUND: '+(sndOn?'ON':'OFF');sndBtn.setAttribute('aria-pressed',sndOn)};
+sndBtn.onclick=()=>{sndOn=!sndOn;store.set('pp-snd',sndOn?'1':'0');showSnd();SND.click()};showSnd();
+
+// ===================== pet state =====================
+// needs are 0..100 (100 = all good); litter counts poops in the box (0..4)
+const HOUR=3600e3;
+const RATE={awake:{hunger:6,happy:4,clean:2.5,energy:5},asleep:{hunger:1.5,happy:.5,clean:.5,energy:-15}}; // points lost per hour
+const BABY_TO_KID=12*HOUR,KID_TO_ADULT=48*HOUR;
+let pet;
+function newPet(){return {stage:'egg',born:Date.now(),hatchAt:Date.now()+25e3,last:Date.now(),hunger:70,happy:70,clean:90,energy:80,litter:0,weight:5,sick:false,sickSince:0,neglect:0,asleep:false,light:true,nextPoop:Date.now()+2*HOUR,gone:false,name:'Kitty',age:0}}
+function load(){try{const o=JSON.parse(store.get('pp-pet')||'null');if(o&&typeof o==='object'&&o.stage)return Object.assign(newPet(),o)}catch(e){}return newPet()}
+const save=()=>store.set('pp-pet',JSON.stringify(pet));
+pet=load();
+const clamp=v=>Math.max(0,Math.min(100,v));
+const isNight=ts=>{const h=new Date(ts).getHours();return h>=22||h<7};
+// advance the simulation by `ms` (also used to catch up after the game was closed)
+function simulate(ms){
+  if(pet.stage==='egg'||pet.gone)return;
+  let left=Math.min(ms,4*24*HOUR);
+  while(left>0){
+    const step=Math.min(left,10*60e3),h=step/HOUR,now=pet.last+step;
+    // sleep: at night, or a nap when very tired; wakes up rested in the morning
+    if(!pet.asleep&&(isNight(now)||pet.energy<12))pet.asleep=true;
+    else if(pet.asleep&&!isNight(now)&&pet.energy>=95)pet.asleep=false;
+    const r=pet.asleep?RATE.asleep:RATE.awake,mult=pet.sick?1.5:1;
+    pet.hunger=clamp(pet.hunger-r.hunger*h*mult);
+    pet.happy=clamp(pet.happy-r.happy*h*mult-(pet.asleep&&pet.light?6*h:0)-(pet.litter>=3?4*h:0));
+    pet.clean=clamp(pet.clean-r.clean*h-(pet.litter>=3?5*h:0));
+    pet.energy=clamp(pet.energy-r.energy*h);
+    if(!pet.asleep&&now>=pet.nextPoop){pet.litter=Math.min(4,pet.litter+1);pet.nextPoop=now+(3+Math.random()*1.5)*HOUR}
+    // neglect makes the kitten sick; long sickness and it goes to live with grandma
+    const bad=(pet.hunger<8)+(pet.clean<8)+(pet.litter>=4)+(pet.happy<5);
+    pet.neglect=bad?pet.neglect+h*bad:Math.max(0,pet.neglect-h);
+    if(!pet.sick&&pet.neglect>6){pet.sick=true;pet.sickSince=now}
+    if(pet.sick&&!pet.sickSince)pet.sickSince=now;
+    if(pet.sick&&now-pet.sickSince>48*HOUR)pet.gone=true;
+    pet.age+=step;
+    pet.last=now;left-=step;
+  }
+  pet.stage=pet.age<BABY_TO_KID?'baby':pet.age<KID_TO_ADULT?'kid':'adult';
+}
+function needs(){
+  if(pet.stage==='egg'||pet.gone)return [];
+  const n=[];if(pet.hunger<25)n.push('feed');if(pet.happy<25)n.push('play');if(pet.clean<25)n.push('wash');if(pet.litter>=2)n.push('toilet');if(pet.sick)n.push('meds');if(pet.asleep&&pet.light)n.push('light');return n;
+}
+
+// ===================== screen / modes =====================
+let sel=0,mode='main',anim=null,msgT=0,sub=null; // sub: submenu state
+const msgEl=document.getElementById('msg');
+function say(t,ms=1800){msgEl.textContent=t;msgT=performance.now()+ms}
+function startAnim(kind,dur,data={}){anim={kind,t0:performance.now(),dur,data}}
+function act(i){
+  if(pet.gone){if(i!==undefined)say('Tap NEW EGG below');return}
+  if(pet.stage==='egg'){pet.hatchAt-=6e3;SND.click();say('Keep it warm…');return}
+  const k=MENU[i][0];
+  if(pet.asleep&&k!=='light'&&k!=='stats'){say('Shh… sleeping');SND.no();return}
+  if(k==='feed'){mode='feed';sub=0;SND.click();return}
+  if(k==='play'){if(pet.energy<10){say('Too tired');SND.no();return}mode='game';sub={round:0,wins:0,guess:null,res:null,t:0};SND.click();say('Left or right?');return}
+  if(k==='light'){pet.light=!pet.light;SND.click();say(pet.light?'Light on':'Light off');save();return}
+  if(k==='meds'){if(!pet.sick){say('Not sick!');SND.no();startAnim('no',800);return}pet.sick=false;pet.neglect=0;pet.happy=clamp(pet.happy-5);SND.ok();startAnim('meds',1400);say('All better!');save();return}
+  if(k==='wash'){pet.clean=100;SND.clean();startAnim('wash',1800);say('Splish splash!');save();return}
+  if(k==='toilet'){if(!pet.litter){say('Already clean');SND.no();return}pet.litter=0;pet.happy=clamp(pet.happy+3);SND.clean();startAnim('toilet',1400);say('Fresh litter!');save();return}
+  if(k==='pet'){pet.happy=clamp(pet.happy+8);SND.happy();startAnim('pet',1400);say('Purrrr…');save();return}
+  if(k==='stats'){mode='stats';sub=0;SND.click();return}
+}
+function press(btn){
+  if(pet.gone){SND.click();return}
+  if(mode==='main'){
+    if(btn==='A'){sel=(sel+1)%MENU.length;SND.click()}
+    else if(btn==='B')act(sel);
+    else if(btn==='C'){sel=0;SND.click()}
+  }else if(mode==='feed'){
+    if(btn==='A'){sub=(sub+1)%2;SND.click()}
+    else if(btn==='B'){
+      if(pet.hunger>95&&sub===0){say('So full!');SND.no();startAnim('no',800);mode='main';return}
+      if(sub===0){pet.hunger=clamp(pet.hunger+30);pet.weight+=1;say('Yum, fish!')}else{pet.happy=clamp(pet.happy+15);pet.hunger=clamp(pet.hunger+5);pet.weight+=2;say('A treat!')}
+      pet.nextPoop=Math.min(pet.nextPoop,Date.now()+40*60e3);SND.eat();startAnim('eat',2000,{food:sub===0?'fish':'treat'});mode='main';save();
+    }else if(btn==='C'){mode='main';SND.click()}
+  }else if(mode==='game'){
+    if(sub.res!==null)return;
+    if(btn==='A'||btn==='C'||btn==='C2'){ if(btn==='C'&&sub.round===0){mode='main';SND.click();return} sub.guess=btn==='A'?-1:1; }
+    else if(btn==='B')sub.guess=Math.random()<.5?-1:1;
+    const way=Math.random()<.5?-1:1;sub.res=way;sub.t=performance.now();const win=way===sub.guess;if(win){sub.wins++;beep(1320,.08)}else beep(220,.12);
+    setTimeout(()=>{sub.round++;sub.res=null;sub.guess=null;
+      if(sub.round>=5){const w=sub.wins;mode='main';pet.energy=clamp(pet.energy-12);pet.weight=Math.max(3,pet.weight-1);
+        if(w>=3){pet.happy=clamp(pet.happy+25);SND.happy();startAnim('pet',1400);say(`Won ${w}/5!`)}else{pet.happy=clamp(pet.happy+8);say(`${w}/5, good try`)}save()}
+      else say(`Round ${sub.round+1}: left or right?`,4000)},900);
+  }else if(mode==='stats'){
+    if(btn==='A'||btn==='B'){sub=(sub+1)%3;SND.click()}else{mode='main';SND.click()}
+  }
+}
+iconBtns.forEach(el=>el.addEventListener('click',()=>{const i=+el.dataset.i;if(mode!=='main'){const k=MENU[i][0];const back=(mode==='feed'&&k==='feed')||(mode==='stats'&&k==='stats')||(mode==='game'&&k==='play');mode='main';if(back){SND.click();return}}sel=i;act(i)}));
+cv.addEventListener('click',e=>{
+  const rc=cv.getBoundingClientRect(),left=(e.clientX-rc.left)<rc.width/2;
+  if(pet.stage==='egg'){act();return}
+  if(mode==='feed'){sub=left?0:1;press('B');return}
+  if(mode==='game'){if(sub.res===null)press(left?'A':'C2');return}
+  if(mode==='stats'){press('A');return}
+  if(mode==='main'&&!pet.gone&&!pet.asleep){pet.happy=clamp(pet.happy+1);startAnim('pet',700);beep(1500,.04)}
+});
+document.getElementById('newEgg').onclick=()=>{
+  if(!pet.gone&&pet.stage!=='egg'&&!document.getElementById('newEgg').dataset.sure){const b=document.getElementById('newEgg');b.dataset.sure='1';b.textContent='SURE? TAP AGAIN';setTimeout(()=>{delete b.dataset.sure;b.textContent='NEW EGG'},3000);return}
+  pet=newPet();save();mode='main';say('A new egg!');SND.click();const b=document.getElementById('newEgg');delete b.dataset.sure;b.textContent='NEW EGG';
+};
+addEventListener('keydown',e=>{const m={a:'A',ArrowRight:'A',b:'B',Enter:'B',' ':'B',c:'C',Escape:'C',ArrowLeft:'C'}[e.key];if(m){e.preventDefault();press(m)}});
+
+// ===================== drawing =====================
+const W=64,H=76,FLOOR=62;
+function bar(x,y,v,col){g.fillStyle='#3a2a4a';g.fillRect(x,y,22,4);g.fillStyle='#ffffffaa';g.fillRect(x+1,y+1,20,2);g.fillStyle=col;g.fillRect(x+1,y+1,Math.round(20*v/100),2)}
+function hearts(x,y,v){for(let i=0;i<4;i++){const full=v>i*25+12;spr('heart',x+i*6,y,{over:full?{}:{0:'.o.o.',1:'ooooo',2:'ooooo',3:'.ooo.',4:'..o..'}})}}
+function drawRoom(now){
+  // wall and floor
+  g.fillStyle='#d8f3dc';g.fillRect(0,0,W,H);
+  g.fillStyle='#bfe8c8';for(let x=0;x<W;x+=8)g.fillRect(x,0,4,FLOOR);
+  g.fillStyle='#f6d6b0';g.fillRect(0,FLOOR,W,H-FLOOR);g.fillStyle='#e8bf90';for(let x=2;x<W;x+=10)g.fillRect(x,FLOOR+3,6,1);
+  g.fillStyle='#3a2a4a';g.fillRect(0,FLOOR,W,1);
+  // window shows day or night
+  const night=isNight(Date.now());g.fillStyle='#3a2a4a';g.fillRect(4,4,14,11);g.fillStyle=night?'#2b2a5e':'#9fe0ff';g.fillRect(5,5,12,9);
+  if(night){g.fillStyle='#ffeeb8';g.fillRect(12,6,3,3);g.fillStyle='#fff';g.fillRect(7,7,1,1);g.fillRect(9,11,1,1)}else{g.fillStyle='#ffd36b';g.fillRect(12,6,3,3);g.fillStyle='#fff';g.fillRect(6,10,4,2)}
+  g.fillStyle='#3a2a4a';g.fillRect(10,4,1,11);g.fillRect(4,9,14,1);
+  g.fillStyle='#3a2a4a';g.fillRect(40,8,16,12);g.fillStyle='#ffd6e8';g.fillRect(41,9,14,10);spr('heart',45,11);
+  g.fillStyle='#b8865a';g.fillRect(6,30,20,2);spr('ball',9,26);g.fillStyle='#7dcf8a';g.fillRect(18,25,4,5);g.fillStyle='#c46a28';g.fillRect(18,28,4,2);
+  // litter box with poops
+  spr('box',49,FLOOR-3);
+  for(let i=0;i<pet.litter;i++)spr('poop',50+(i%2)*6,FLOOR-7-Math.floor(i/2)*3);
+  if(pet.litter>=3&&Math.floor(now/400)%2)spr('stink',54,FLOOR-14);
+}
+function drawCat(now){
+  const sp=catSprite(),big=sp==='adult',w=big?16:12,h=big?16:12;
+  let x=Math.round(W/2-w/2),y=FLOOR-h+1,face=null,flip=false;
+  const ph=Math.floor(now/500)%2;
+  // gentle idle movement: walk a little left and right
+  if(!pet.asleep&&!anim){const walk=Math.sin(now/1600)*6;x+=Math.round(walk);flip=Math.cos(now/1600)<0;y-=ph&&!pet.sick?1:0}
+  if(pet.stage==='kid'){/* kid is the adult sprite on a slightly smaller stage feel: lift less */}
+  if(pet.asleep){face='sleep'}
+  else if(pet.sick||pet.happy<20||pet.hunger<15)face='sad';
+  else if(Math.floor(now/2600)%6===0&&Math.floor(now/120)%2===0)face='blink';
+  if(anim){const a=anim,k=(now-a.t0)/a.dur;
+    if(a.kind==='eat'){face=ph?'eat':null;spr(a.data.food,x-9,FLOOR-6+ (k>.5?1:0),{over:k>.6?{0:'.......'.slice(0,S[a.data.food][0].length)}:{}})}
+    if(a.kind==='pet'){face='happy';y-=ph;spr('heart',x+w-2,y-6-Math.floor(k*6));spr('heart',x-4,y-3-Math.floor(k*4))}
+    if(a.kind==='no'){x+=ph?-1:1}
+    if(a.kind==='wash'){face='blink';for(let i=0;i<6;i++)spr('bubble',x+((i*5+Math.floor(now/90))%(w+4))-2,y+((i*7+Math.floor(now/60))%h))}
+    if(a.kind==='toilet'){const bx=48+Math.floor(k*14)%14;g.fillStyle='#c9a06a';g.fillRect(bx,FLOOR-9,2,7);g.fillStyle='#ffd36b';g.fillRect(bx-2,FLOOR-3,6,2)}
+    if(a.kind==='meds'){spr('pill',x+w,y+4-Math.floor(k*3));face=k>.5?'happy':null}
+  }
+  const over=face&&FACE[sp][face]?FACE[sp][face]:{};
+  spr(sp,x,y,{flip,over});
+  if(pet.asleep){const zz=Math.floor(now/600)%3;spr('zz',x+w,y-4-zz*2)}
+  if(pet.sick)spr('skull',x+w+1,y);
+  if(pet.clean<30&&!pet.asleep&&Math.floor(now/400)%2)spr('stink',x+w-2,y-4);
+}
+function drawEgg(now){
+  const k=Math.max(0,1-(pet.hatchAt-Date.now())/25e3),shake=k>.4&&Math.floor(now/(k>.8?120:300))%2;
+  spr(k>.7?'egg2':'egg1',26+(shake?1:0),FLOOR-12);
+  if(Date.now()>=pet.hatchAt){pet.stage='baby';pet.born=Date.now();pet.last=Date.now();pet.age=0;SND.hatch();say("It's a kitten!",3000);startAnim('pet',1600);save()}
+}
+function drawStats(){
+  g.fillStyle='#fff6e8';g.fillRect(0,0,W,H);g.fillStyle='#3a2a4a';
+  const lab=(t,x,y)=>{g.fillStyle='#3a2a4a';g.font='5px monospace';g.fillText(t,x,y)};
+  if(sub===0){lab('FOOD',3,14);hearts(30,9,pet.hunger);lab('FUN',3,30);hearts(30,25,pet.happy);lab('CLEAN',3,46);hearts(30,41,pet.clean);lab('ENERGY',3,62);hearts(30,57,pet.energy)}
+  else if(sub===1){const d=Math.floor(pet.age/(24*HOUR)),hh=Math.floor(pet.age/HOUR)%24;lab('AGE',3,14);lab(d+'d '+hh+'h',30,14);lab('STAGE',3,30);lab(pet.stage.toUpperCase(),30,30);lab('WEIGHT',3,46);lab(pet.weight+' lb',30,46);lab('LITTER',3,62);lab(pet.litter+'/4',30,62)}
+  else{lab(pet.sick?'SICK!':'HEALTHY',3,20);lab(pet.asleep?'SLEEPING':'AWAKE',3,38);lab(pet.light?'LIGHT ON':'LIGHT OFF',3,56)}
+}
+function drawFeed(now){
+  drawRoom(now);g.fillStyle='#fff6e8ee';g.fillRect(6,22,52,28);g.fillStyle='#3a2a4a';g.fillRect(6,22,52,1);g.fillRect(6,49,52,1);g.fillRect(6,22,1,28);g.fillRect(57,22,1,28);g.fillRect(32,26,1,20);
+  spr('fish',15,32);spr('treat',42,33);
+  const bx=sub===0?12:38;g.fillStyle='#ff6fa8';if(Math.floor(now/300)%2)g.fillRect(bx,44,14,2);
+}
+function drawGame(now){
+  drawRoom(now);
+  const sp=catSprite(),w=sp==='adult'?16:12;const x=Math.round(W/2-w/2),y=FLOOR-w+1;
+  let flip=false,face=null;
+  if(sub.res!==null){flip=sub.res<0;face=sub.res===sub.guess?'happy':'sad'}
+  spr(sp,x,y,{flip,over:face?FACE[sp][face]:{}});
+  if(sub.res===null&&Math.floor(now/400)%2){spr('arrowL',4,44);spr('arrowR',57,44)}
+  for(let i=0;i<5;i++){g.fillStyle=i<sub.round?(i<sub.wins?'#ff5a6a':'#9aa3b5'):'#ffffff';g.fillRect(22+i*4,24,3,3)}
+}
+function drawGone(){
+  g.fillStyle='#fff6e8';g.fillRect(0,0,W,H);spr('heart',30,22);g.fillStyle='#3a2a4a';g.font='5px monospace';g.fillText('Off to live',14,40);g.fillText('with Grandma',13,48);
+}
+let lastSim=Date.now();
+function frame(now){
+  // real-time simulation (catch up whatever time passed)
+  const t=Date.now();if(t-pet.last>1000){simulate(t-pet.last);if(t-lastSim>15000){save();lastSim=t}}
+  if(anim&&now-anim.t0>anim.dur)anim=null;
+  if(pet.gone)drawGone();
+  else if(pet.stage==='egg'){drawRoom(now);drawEgg(now)}
+  else if(mode==='stats')drawStats();
+  else if(mode==='feed')drawFeed(now);
+  else if(mode==='game')drawGame(now);
+  else{drawRoom(now);drawCat(now)}
+  // darkness when the light is off
+  if(!pet.light&&pet.stage!=='egg'&&mode==='main'){g.fillStyle='#10102acc';g.fillRect(0,0,W,H);if(pet.asleep){const zz=Math.floor(now/600)%3;g.globalAlpha=.6;spr('zz',38,20-zz*2);g.globalAlpha=1}}
+  // icons, attention light, status text
+  const n=needs();iconBtns.forEach((el,i)=>{el.classList.toggle('sel',i===sel&&mode==='main');el.classList.toggle('att',n.includes(MENU[i][0]))});
+  document.getElementById('att').classList.toggle('on',n.length>0);
+  if(now>msgT){msgEl.textContent=pet.gone?'Tap NEW EGG below':pet.stage==='egg'?'Tap the egg to warm it':mode==='feed'?'Tap the fish or the treat':mode==='stats'?'Tap for more':mode==='game'?'Tap left or right':''}
+  requestAnimationFrame(frame);
+}
+// on open: catch up on the time the game was closed
+simulate(Date.now()-pet.last);save();
+if(pet.stage!=='egg'&&!pet.gone){const n=needs();if(n.length)say(pet.sick?'Your kitten is sick!':'Your kitten missed you!',2600)}
+addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+fit();requestAnimationFrame(frame);
+if(location.search.includes('dbg'))window.__pp={get pet(){return pet},simulate,act,press,save,needs};
+}
+</script>
+<script>
+if('serviceWorker' in navigator)addEventListener('load',()=>{
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    // look for a new version whenever the app comes back to the screen
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
+  }).catch(()=>{});
+  // a new version took over: reload once so it shows straight away
+  let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;location.reload()});
+});
+</script>
+</body>
+</html>
