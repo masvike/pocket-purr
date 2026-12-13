@@ -1,6 +1,6 @@
 # Pocket Purr
 
-A virtual kitten in colourful pixel art, in the spirit of the little pet games from the old days.
+A virtual kitten in a cosy, modern pastel style: a little room, a dock of care buttons and need meters, in the spirit of the pocket pet games from the old days.
 
 - A kitten hatches from an egg (tap the egg to keep it warm)
 - Look after it with the pixel icons: **feed** (fish or a treat), **light** (switch off at bedtime), **play** (a left-or-right guessing game), **medicine**, **wash**, **clean the litter box**, **cuddle** and **status**
