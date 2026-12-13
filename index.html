@@ -656,10 +656,15 @@ function head(hx,hy,hw,hh,o){
   c.strokeStyle=C.wh||C.out;c.lineWidth=1.8;c.globalAlpha=C.wh?.85:.7;for(const s of[-1,1]){c.beginPath();c.moveTo(hx+fx+s*hw*.6,hy+hh*.26);c.lineTo(hx+fx+s*(hw*.6+18),hy+hh*.14);c.moveTo(hx+fx+s*hw*.6,hy+hh*.38);c.lineTo(hx+fx+s*(hw*.6+18),hy+hh*.44);c.stroke()}
   c.restore();
   if(o.sick){c.save();c.translate(mx+5,my+2);c.rotate(.5);rr(0,-2.5,24,5,2.5);c.fillStyle='#fff';c.fill();c.lineWidth=1.8;c.stroke();c.fillStyle='#ff5c7a';c.beginPath();c.arc(1,0,3.2,0,TAU);c.fill();c.stroke();c.fillRect(2,-1,10,2);c.restore()}
-  if(o.shell){c.save();c.beginPath();const sy=hy-hh*.5;c.moveTo(hx-hw*.78,sy);
-    for(let i=1;i<=8;i++)c.lineTo(hx-hw*.78+i*hw*.195,sy+(i%2?-7:0));
-    c.quadraticCurveTo(hx+hw*.8,hy-hh*1.45,hx,hy-hh*1.42);c.quadraticCurveTo(hx-hw*.8,hy-hh*1.45,hx-hw*.78,sy);c.closePath();
-    const E=EGG_LOOK[pet.egg]||EGG_LOOK.warm;c.fillStyle=E.g0;c.fill();c.stroke();c.clip();c.fillStyle=E.dot1;c.beginPath();c.arc(hx-hw*.3,hy-hh*.95,5,0,TAU);c.fill();c.fillStyle=E.dot2;c.beginPath();c.arc(hx+hw*.35,hy-hh*1.05,4,0,TAU);c.fill();c.restore()}
+  if(o.shell){ // a little tilted piece of eggshell sitting between the ears
+    const E=EGG_LOOK[pet.egg]||EGG_LOOK.warm,w=hw*.46,h=hh*.42;
+    c.save();c.translate(hx+hw*.06,hy-hh*.86);c.rotate(-.22);
+    const dome=()=>{c.beginPath();c.moveTo(-w,0);for(let i=1;i<=6;i++)c.lineTo(-w+i*w/3,(i%2?-h*.22:0));c.bezierCurveTo(w*.95,-h*.9,w*.5,-h*1.25,0,-h*1.25);c.bezierCurveTo(-w*.5,-h*1.25,-w*.95,-h*.9,-w,0);c.closePath()};
+    c.fillStyle='#fffaf0';c.beginPath();c.ellipse(0,-h*.08,w*.98,h*.2,0,0,TAU);c.fill(); // inside of the shell
+    dome();c.fillStyle=E.g0;c.fill();c.save();c.clip();
+    c.fillStyle='rgba(255,255,255,.5)';c.beginPath();c.ellipse(-w*.35,-h*.85,w*.22,h*.14,-.5,0,TAU);c.fill();
+    c.fillStyle=E.dot1;c.beginPath();c.arc(w*.3,-h*.55,Math.max(2,w*.13),0,TAU);c.fill();c.fillStyle=E.dot2;c.beginPath();c.arc(-w*.15,-h*.4,Math.max(1.6,w*.09),0,TAU);c.fill();
+    c.restore();dome();c.lineWidth=2.2;c.stroke();c.restore()}
 }
 function kitten(o){
   const P=STG[o.stage]||STG.adult,t=o.t;
